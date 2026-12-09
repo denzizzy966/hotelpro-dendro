@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_reservation_view_list" model="ir.ui.view">
+        <field name="name">hotel.reservation.list</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state in ('cancelled', 'no_show')"
+                  decoration-success="state == 'checked_in'">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="room_type_id"/>
+                <field name="room_id"/>
+                <field name="check_in"/>
+                <field name="check_out"/>
+                <field name="nights"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="total_amount" sum="Total"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'pending'"
+                       decoration-primary="state == 'confirmed'"
+                       decoration-success="state in ('checked_in', 'checked_out')"
+                       decoration-danger="state in ('cancelled', 'no_show')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_view_form" model="ir.ui.view">
+        <field name="name">hotel.reservation.form</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_confirm" string="Konfirmasi" type="object"
+                            class="btn-primary" invisible="state != 'pending'"/>
+                    <button name="action_check_in" string="Check-in" type="object"
+                            class="btn-primary" invisible="state != 'confirmed'"/>
+                    <button name="action_check_out" string="Check-out" type="object"
+                            class="btn-primary" invisible="state != 'checked_in'"/>
+                    <button name="action_cancel" string="Batalkan" type="object"
+                            invisible="state not in ('pending', 'confirmed')"
+                            confirm="Batalkan reservasi ini?"/>
+                    <button name="action_no_show" string="No-show" type="object"
+                            invisible="state not in ('pending', 'confirmed')"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="pending,confirmed,checked_in,checked_out"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="Tamu">
+                            <field name="partner_id" readonly="state != 'pending'"/>
+                            <field name="adults" readonly="state == 'checked_out'"/>
+                            <field name="children" readonly="state == 'checked_out'"/>
+                        </group>
+                        <group string="Menginap">
+                            <field name="check_in" readonly="state == 'checked_out'"/>
+                            <field name="check_out" readonly="state == 'checked_out'"/>
+                            <field name="nights"/>
+                        </group>
+                        <group string="Kamar">
+                            <field name="room_type_id" readonly="state == 'checked_out'"/>
+                            <field name="rate_plan_id" readonly="state == 'checked_out'"
+                                   domain="[('room_type_id', '=', room_type_id)]"/>
+                            <field name="room_id" readonly="state in ('checked_in', 'checked_out')"
+                                   domain="[('room_type_id', '=', room_type_id), ('status', 'not in', ['maintenance', 'blocked'])]"
+                                   required="state == 'confirmed'"/>
+                        </group>
+                        <group string="Total">
+                            <field name="currency_id" invisible="True"/>
+                            <field name="total_room_rate"/>
+                            <field name="total_extra_charge"/>
+                            <field name="total_amount"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Rincian Malam" name="nights">
+                            <field name="night_ids" readonly="True">
+                                <list>
+                                    <field name="date"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="room_rate"/>
+                                    <field name="extra_charge"/>
+                                    <field name="subtotal" sum="Total"/>
+                                    <field name="is_billed"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_view_search" model="ir.ui.view">
+        <field name="name">hotel.reservation.search</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="room_id"/>
+                <filter name="filter_pending" string="Pending" domain="[('state', '=', 'pending')]"/>
+                <filter name="filter_confirmed" string="Confirmed" domain="[('state', '=', 'confirmed')]"/>
+                <filter name="filter_checked_in" string="Check-in" domain="[('state', '=', 'checked_in')]"/>
+                <group expand="0" string="Kelompokkan">
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_room_type" string="Tipe Kamar" context="{'group_by': 'room_type_id'}"/>
+                    <filter name="group_check_in" string="Tanggal Check-in" context="{'group_by': 'check_in:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_action" model="ir.actions.act_window">
+        <field name="name">Reservasi</field>
+        <field name="res_model">hotel.reservation</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

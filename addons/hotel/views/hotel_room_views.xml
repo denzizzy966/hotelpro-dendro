@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_room_view_list" model="ir.ui.view">
+        <field name="name">hotel.room.list</field>
+        <field name="model">hotel.room</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="status in ('maintenance', 'blocked')"
+                  decoration-warning="housekeeping_status == 'dirty'">
+                <field name="name"/>
+                <field name="floor"/>
+                <field name="room_type_id"/>
+                <field name="status" widget="badge"/>
+                <field name="housekeeping_status" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_room_view_form" model="ir.ui.view">
+        <field name="name">hotel.room.form</field>
+        <field name="model">hotel.room</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="floor"/>
+                            <field name="room_type_id"/>
+                        </group>
+                        <group>
+                            <field name="status"/>
+                            <field name="housekeeping_status"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_room_view_search" model="ir.ui.view">
+        <field name="name">hotel.room.search</field>
+        <field name="model">hotel.room</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="room_type_id"/>
+                <filter name="filter_available" string="Tersedia" domain="[('status', '=', 'available')]"/>
+                <filter name="filter_occupied" string="Terisi" domain="[('status', '=', 'occupied')]"/>
+                <filter name="filter_dirty" string="Kotor" domain="[('housekeeping_status', '=', 'dirty')]"/>
+                <group expand="0" string="Kelompokkan">
+                    <filter name="group_status" string="Status Kamar" context="{'group_by': 'status'}"/>
+                    <filter name="group_housekeeping" string="Status Housekeeping" context="{'group_by': 'housekeeping_status'}"/>
+                    <filter name="group_type" string="Tipe Kamar" context="{'group_by': 'room_type_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="hotel_room_action" model="ir.actions.act_window">
+        <field name="name">Kamar</field>
+        <field name="res_model">hotel.room</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

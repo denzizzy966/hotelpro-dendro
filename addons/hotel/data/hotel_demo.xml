@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tipe kamar -->
+    <record id="demo_room_type_sup" model="hotel.room.type">
+        <field name="name">Superior Double</field>
+        <field name="code">SUP</field>
+        <field name="base_occupancy">2</field>
+        <field name="max_occupancy">3</field>
+        <field name="currency_id" ref="base.IDR"/>
+        <field name="base_rate">600000</field>
+        <field name="extra_adult_charge">150000</field>
+        <field name="extra_child_charge">75000</field>
+    </record>
+    <record id="demo_room_type_dlx" model="hotel.room.type">
+        <field name="name">Deluxe King</field>
+        <field name="code">DLX</field>
+        <field name="base_occupancy">2</field>
+        <field name="max_occupancy">4</field>
+        <field name="currency_id" ref="base.IDR"/>
+        <field name="base_rate">850000</field>
+        <field name="extra_adult_charge">200000</field>
+        <field name="extra_child_charge">100000</field>
+    </record>
+
+    <!-- Kamar fisik -->
+    <record id="demo_room_201" model="hotel.room">
+        <field name="name">201</field>
+        <field name="floor">Lantai 2</field>
+        <field name="room_type_id" ref="demo_room_type_sup"/>
+    </record>
+    <record id="demo_room_202" model="hotel.room">
+        <field name="name">202</field>
+        <field name="floor">Lantai 2</field>
+        <field name="room_type_id" ref="demo_room_type_sup"/>
+    </record>
+    <record id="demo_room_301" model="hotel.room">
+        <field name="name">301</field>
+        <field name="floor">Lantai 3</field>
+        <field name="room_type_id" ref="demo_room_type_dlx"/>
+    </record>
+    <record id="demo_room_302" model="hotel.room">
+        <field name="name">302</field>
+        <field name="floor">Lantai 3</field>
+        <field name="room_type_id" ref="demo_room_type_dlx"/>
+    </record>
+
+    <!-- Rate plan -->
+    <record id="demo_rate_plan_sup_bar" model="hotel.rate.plan">
+        <field name="name">Best Available Rate</field>
+        <field name="code">BAR</field>
+        <field name="room_type_id" ref="demo_room_type_sup"/>
+        <field name="meal_plan">room_only</field>
+        <field name="currency_id" ref="base.IDR"/>
+        <field name="base_rate">600000</field>
+        <field name="is_default" eval="True"/>
+    </record>
+    <record id="demo_rate_plan_dlx_bar" model="hotel.rate.plan">
+        <field name="name">Best Available Rate</field>
+        <field name="code">BAR</field>
+        <field name="room_type_id" ref="demo_room_type_dlx"/>
+        <field name="meal_plan">room_only</field>
+        <field name="currency_id" ref="base.IDR"/>
+        <field name="base_rate">850000</field>
+        <field name="is_default" eval="True"/>
+    </record>
+
+    <!-- Tarif musiman Deluxe King -->
+    <record id="demo_season_dlx_weekend" model="hotel.rate.season">
+        <field name="name">Akhir Pekan</field>
+        <field name="rate_plan_id" ref="demo_rate_plan_dlx_bar"/>
+        <field name="date_start">2026-01-01</field>
+        <field name="date_end">2030-12-31</field>
+        <field name="mon" eval="False"/>
+        <field name="tue" eval="False"/>
+        <field name="wed" eval="False"/>
+        <field name="thu" eval="False"/>
+        <field name="sun" eval="False"/>
+        <field name="adjustment_type">percentage</field>
+        <field name="value">15</field>
+        <field name="priority">0</field>
+    </record>
+    <record id="demo_season_dlx_nataru" model="hotel.rate.season">
+        <field name="name">Natal &amp; Tahun Baru</field>
+        <field name="rate_plan_id" ref="demo_rate_plan_dlx_bar"/>
+        <field name="date_start">2026-12-20</field>
+        <field name="date_end">2027-01-03</field>
+        <field name="adjustment_type">percentage</field>
+        <field name="value">40</field>
+        <field name="priority">10</field>
+    </record>
+
+    <!-- Override Deluxe King -->
+    <record id="demo_override_dlx_nye" model="hotel.rate.override">
+        <field name="rate_plan_id" ref="demo_rate_plan_dlx_bar"/>
+        <field name="date">2026-12-31</field>
+        <field name="rate">1700000</field>
+        <field name="note">Malam Tahun Baru</field>
+    </record>
+</odoo>

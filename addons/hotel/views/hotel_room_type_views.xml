@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_room_type_view_list" model="ir.ui.view">
+        <field name="name">hotel.room.type.list</field>
+        <field name="model">hotel.room.type</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="base_occupancy"/>
+                <field name="max_occupancy"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="base_rate"/>
+                <field name="extra_adult_charge"/>
+                <field name="extra_child_charge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_room_type_view_form" model="ir.ui.view">
+        <field name="name">hotel.room.type.form</field>
+        <field name="model">hotel.room.type</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group string="Umum">
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="currency_id"/>
+                        </group>
+                        <group string="Kapasitas">
+                            <field name="base_occupancy"/>
+                            <field name="max_occupancy"/>
+                        </group>
+                    </group>
+                    <group string="Tarif">
+                        <group>
+                            <field name="base_rate"/>
+                        </group>
+                        <group>
+                            <field name="extra_adult_charge"/>
+                            <field name="extra_child_charge"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Kamar Fisik" name="rooms">
+                            <field name="room_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="floor"/>
+                                    <field name="status"/>
+                                    <field name="housekeeping_status"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Rate Plan" name="rate_plans">
+                            <field name="rate_plan_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="code"/>
+                                    <field name="meal_plan"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="base_rate"/>
+                                    <field name="is_default"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_room_type_action" model="ir.actions.act_window">
+        <field name="name">Tipe Kamar</field>
+        <field name="res_model">hotel.room.type</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

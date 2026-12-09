@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_rate_plan_view_list" model="ir.ui.view">
+        <field name="name">hotel.rate.plan.list</field>
+        <field name="model">hotel.rate.plan</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="room_type_id"/>
+                <field name="meal_plan"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="base_rate"/>
+                <field name="is_default"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_rate_plan_view_form" model="ir.ui.view">
+        <field name="name">hotel.rate.plan.form</field>
+        <field name="model">hotel.rate.plan</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="room_type_id"/>
+                            <field name="meal_plan"/>
+                        </group>
+                        <group>
+                            <field name="currency_id"/>
+                            <field name="base_rate"/>
+                            <field name="is_default"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Tarif Musiman" name="seasons">
+                            <field name="season_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="date_start"/>
+                                    <field name="date_end"/>
+                                    <field name="mon" optional="show"/>
+                                    <field name="tue" optional="show"/>
+                                    <field name="wed" optional="show"/>
+                                    <field name="thu" optional="show"/>
+                                    <field name="fri" optional="show"/>
+                                    <field name="sat" optional="show"/>
+                                    <field name="sun" optional="show"/>
+                                    <field name="adjustment_type"/>
+                                    <field name="value" invisible="adjustment_type != 'percentage'"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="fixed_rate" invisible="adjustment_type != 'fixed'"/>
+                                    <field name="priority"/>
+                                    <field name="active"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Override Tarif" name="overrides">
+                            <field name="override_ids">
+                                <list editable="bottom">
+                                    <field name="date"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="rate"/>
+                                    <field name="note"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_rate_plan_action" model="ir.actions.act_window">
+        <field name="name">Rate Plan</field>
+        <field name="res_model">hotel.rate.plan</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

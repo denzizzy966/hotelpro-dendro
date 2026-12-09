@@ -64,8 +64,7 @@
                             <field name="rate_plan_id" readonly="state == 'checked_out'"
                                    domain="[('room_type_id', '=', room_type_id)]"/>
                             <field name="room_id" readonly="state in ('checked_in', 'checked_out')"
-                                   domain="[('room_type_id', '=', room_type_id), ('status', 'not in', ['maintenance', 'blocked'])]"
-                                   required="state == 'confirmed'"/>
+                                   domain="[('room_type_id', '=', room_type_id), ('status', 'not in', ['maintenance', 'blocked'])]"/>
                         </group>
                         <group string="Total">
                             <field name="currency_id" invisible="True"/>

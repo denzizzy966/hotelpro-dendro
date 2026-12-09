@@ -181,14 +181,22 @@ class HotelReservation(models.Model):
         return records
 
     def write(self, vals):
+        trigger_in_vals = NIGHT_TRIGGER_FIELDS & vals.keys()
+        old_values = {}
+        if trigger_in_vals:
+            for rec in self:
+                old_values[rec.id] = {f: rec[f] for f in trigger_in_vals}
         if CHECKED_OUT_LOCKED_FIELDS & vals.keys():
             if self.filtered(lambda r: r.state == 'checked_out'):
                 raise UserError(
                     'Reservasi yang sudah Check-out tidak boleh diubah tanggal, tipe kamar, '
                     'rate plan, atau jumlah tamunya.')
         res = super().write(vals)
-        if NIGHT_TRIGGER_FIELDS & vals.keys():
-            self._generate_nights()
+        if trigger_in_vals:
+            changed = self.filtered(
+                lambda r: any(r[f] != old_values[r.id][f] for f in trigger_in_vals))
+            if changed:
+                changed._generate_nights()
         return res
 
     def unlink(self):

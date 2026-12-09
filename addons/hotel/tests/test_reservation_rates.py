@@ -81,3 +81,13 @@ class TestReservationRates(HotelCommon):
         night_ids = rsv.night_ids.ids
         rsv.room_id = self.room_301
         self.assertEqual(rsv.night_ids.ids, night_ids)
+
+    def test_noop_write_does_not_overwrite_stored_rates(self):
+        """Regression bug fix: write dengan nilai trigger sama tidak boleh menghitung ulang tarif lama."""
+        rsv = self._make_reservation(date(2027, 1, 15), date(2027, 1, 17))
+        night_ids = rsv.night_ids.ids
+        self.season_weekend.value = 50
+        rsv.write({'adults': rsv.adults, 'check_in': rsv.check_in})
+        self.assertEqual(rsv.night_ids.ids, night_ids)
+        self.assertEqual(rsv.night_ids.mapped('room_rate'), [977500, 977500])
+        self.assertEqual(rsv.total_amount, 1955000)

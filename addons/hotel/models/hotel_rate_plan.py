@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import fields, models
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 
 from .hotel_room_type import default_idr
 
@@ -29,6 +30,25 @@ class HotelRatePlan(models.Model):
     is_default = fields.Boolean(string='Rate Plan Default')
     season_ids = fields.One2many('hotel.rate.season', 'rate_plan_id', string='Tarif Musiman')
     override_ids = fields.One2many('hotel.rate.override', 'rate_plan_id', string='Override Tarif')
+
+    @api.constrains('base_rate')
+    def _check_base_rate(self):
+        for rec in self:
+            if rec.base_rate < 0:
+                raise ValidationError('Tarif dasar rate plan tidak boleh negatif.')
+
+    @api.constrains('is_default', 'room_type_id')
+    def _check_single_default(self):
+        for rec in self.filtered('is_default'):
+            other = self.search([
+                ('room_type_id', '=', rec.room_type_id.id),
+                ('is_default', '=', True),
+                ('id', '!=', rec.id),
+            ], limit=1)
+            if other:
+                raise ValidationError(
+                    'Tipe kamar %s sudah memiliki rate plan default (%s).'
+                    % (rec.room_type_id.name, other.name))
 
     def get_rate_for_date(self, day):
         """Tarif kamar satu malam: override > musim prioritas tertinggi > tarif dasar."""

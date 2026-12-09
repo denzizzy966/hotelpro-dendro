@@ -18,16 +18,27 @@ Repository kerja untuk kelas **JagoFlutter Academy Batch 5 — HotelPro** (LIK-0
 
 ## Cara Menjalankan Odoo 18
 
-Pastikan **Docker Desktop** sudah terpasang dan berstatus `Running`, lalu jalankan perintah berikut di folder repo ini:
+Di perangkat ini, Docker Engine (`docker.io`) dan Docker Compose v2 (`docker-compose-v2`) dijalankan di dalam **WSL 2 (Ubuntu 24.04)** dengan `systemd=true` dan `networkingMode=mirrored`.
+
+Jalankan perintah berikut di terminal WSL 2 (dari folder repo ini, `/mnt/c/Workspace/jagoflutter/hotelpro-dendro`):
 
 ```bash
 # Menjalankan PostgreSQL 16 dan Odoo 18 di background
 docker compose up -d
 ```
 
+Atau dari PowerShell Windows:
+
+```powershell
+wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/c/Workspace/jagoflutter/hotelpro-dendro && docker compose up -d"
+```
+
 Perintah operasional lain yang sering dipakai:
 
 ```bash
+# Melihat status container
+docker compose ps
+
 # Melihat log Odoo secara live (keluar dengan Ctrl+C)
 docker compose logs -f odoo
 
@@ -40,20 +51,28 @@ docker compose down
 
 ### Pengaturan Database Awal
 
-1. Buka `http://localhost:8069` di browser.
+1. Buka `http://127.0.0.1:8069` (atau `http://localhost:8069`) di browser.
 2. Buat database baru dengan pengaturan:
    - **Database Name:** `hotel`
-   - **Language:** `Indonesian / Bahasa Indonesia`
-   - **Country:** `Indonesia`
+   - **Language:** `Indonesian / Bahasa Indonesia` (`id_ID`)
+   - **Country:** `Indonesia` (`id`)
    - **Demo data:** Tidak dicentang
-3. Setelah login, buka menu **Apps** lalu pasang modul **Invoicing**.
+3. Setelah login, pasang modul **Invoicing (`account`)** — lokalisasi Indonesia (`l10n_id`, `l10n_id_efaktur`, `l10n_id_efaktur_coretax`) otomatis ikut terpasang.
 
 ## Kendala Instalasi & Cara Mengatasinya
 
-1. **WSL 2 gagal berjalan (`HCS_E_HYPERV_NOT_INSTALLED`) & Docker Desktop belum bisa dijalankan**
+1. **WSL 2 gagal berjalan (`HCS_E_HYPERV_NOT_INSTALLED`)**
    - **Penyebab:** Fitur hardware virtualization di BIOS/UEFI masih nonaktif (`Virtualization Enabled In Firmware: No`).
-   - **Solusi:** Restart PC ke BIOS ASUS ROG (`Del`/`F2` -> `F7` Advanced Mode -> `Advanced` -> `CPU Configuration` -> `SVM Mode` -> `Enabled` -> `F10` Save & Exit), lalu install & jalankan Docker Desktop dengan backend WSL 2.
+   - **Solusi:** Restart PC ke BIOS ASUS ROG (`Del`/`F2` → `F7` Advanced Mode → `Advanced` → `CPU Configuration` → `SVM Mode` → `Enabled` → `F10` Save & Exit). Setelah restart, WSL 2 Ubuntu-24.04 langsung berjalan normal dan Docker Engine + Docker Compose v2 dipasang lewat `apt install docker.io docker-compose-v2`.
 
-2. **Claude Code menampilkan pesan `You're out of usage credits` pada model default**
+2. **Container Odoo & PostgreSQL otomatis berhenti ~15 detik setelah start**
+   - **Penyebab:** WSL 2 otomatis mematikan distro jika tidak ada sesi WSL yang tetap terbuka, sehingga `dockerd` ikut berhenti.
+   - **Solusi:** Menjaga satu sesi terminal WSL 2 tetap terbuka (atau menjalankan proses keepalive ringan) selama Odoo digunakan.
+
+3. **Akses `http://localhost:8069` sempat timeout di PowerShell Windows**
+   - **Penyebab:** Resolusi IPv6 `::1` untuk `localhost` berbeda dengan binding IPv4 container pada mode jaringan WSL 2 `mirrored`.
+   - **Solusi:** Mengakses Odoo melalui `http://127.0.0.1:8069` yang langsung merespons `HTTP 200 OK`.
+
+4. **Claude Code menampilkan pesan `You're out of usage credits` pada model default**
    - **Penyebab:** Limit pemakaian model default sedang tercapai.
    - **Solusi:** Menjalankan Claude Code dengan model lain, yaitu `claude --model sonnet`, sehingga Claude Code bisa membaca `CLAUDE.md` dan merespons dengan normal.

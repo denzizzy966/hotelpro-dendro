@@ -127,16 +127,88 @@
 
 ## 4. Hasil Pengujian
 
-*(Akan diisi setelah implementasi dan pengujian di database `hotel_test` selesai.)*
+- **Tanggal dijalankan:** 10 Desember 2026
+- **Database uji terpisah:** `hotel_test` (tanpa data demo)
+- **Perintah yang dijalankan:**
+
+```bash
+docker compose run --rm odoo odoo --db_host=db -r odoo -w odoo \
+  -d hotel_test --test-tags /hotel --stop-after-init --without-demo=all --log-level=test
+```
+
+### Ringkasan per Skenario (`addons/hotel/tests/test_overbooking.py`)
+
+| No | Nama Unit Test | Cakupan Skenario | Hasil |
+| :---: | :--- | :--- | :---: |
+| 1 | `test_01_before` | Partisi 1: sepenuhnya sebelum (`7–9 Des`) | ✅ LULUS |
+| 2 | `test_02_touching_before` | Partisi 2: menempel di depan (`8–10 Des`) | ✅ LULUS |
+| 3 | `test_03_overlap_front` | Partisi 3: irisan di depan (`9–11 Des`) | ✅ LULUS |
+| 4 | `test_04_exact_same` | Partisi 4: sama persis (`10–12 Des`) | ✅ LULUS |
+| 5 | `test_05_inside` | Partisi 5: di dalam (`10–11 Des`) | ✅ LULUS |
+| 6 | `test_06_overlap_back` | Partisi 6: irisan di belakang (`11–13 Des`) | ✅ LULUS |
+| 7 | `test_07_touching_after` | Partisi 7: menempel di belakang (`12–14 Des`) | ✅ LULUS |
+| 8 | `test_08_after` | Partisi 8: sepenuhnya sesudah (`13–15 Des`) | ✅ LULUS |
+| 9 | `test_09_cancelled_holds_nothing` | Status `Dibatalkan` tidak memegang stok | ✅ LULUS |
+| 10 | `test_10_no_show_holds_nothing` | Status `No-show` tidak memegang stok | ✅ LULUS |
+| 11 | `test_11_expired_and_active_hold` | `Pending` hold kedaluwarsa (boleh) vs aktif (ditolak) | ✅ LULUS |
+| 12 | `test_12_unsellable_room_not_counted` | Kamar `Perbaikan` & `Diblokir` tidak dihitung stok | ✅ LULUS |
+| 13 | `test_13_same_physical_room` | Kamar fisik `U301` tidak boleh dipakai ganda beririsan | ✅ LULUS |
+| 14 | `test_14_extend_and_shorten` | Aksi ubah: perpanjang bentrok (ditolak) & pendekkan (lolos) | ✅ LULUS |
+| 15 | `test_15_change_to_full_room_type` | Aksi ubah: ganti tipe kamar ke tipe penuh (ditolak) | ✅ LULUS |
+| 16 | `test_16_weekend_with_variant_a` | Interaksi Varian A (malam Sabtu ≥ 2 malam) + Anti Double Booking | ✅ LULUS |
+| 17 | `test_touching_stays_in_same_physical_room` | Batas menempel belakang di kamar fisik sama (`10–12`, `12–14`) | ✅ LULUS |
+| 18 | `test_touching_before_in_same_physical_room` | Batas menempel depan di kamar fisik sama (`10–12`, `8–10`) | ✅ LULUS |
+| 19 | `test_room_type_row_locked_for_update` | Verifikasi SQL `SELECT ... FROM hotel_room_type ... FOR UPDATE` dipanggil | ✅ LULUS |
+
+### Potongan Log Odoo Test (`hotel_test`)
+
+```text
+2026-12-10 13:24:01,500 1 INFO hotel_test odoo.service.server: 66 post-tests in 1.68s, 3022 queries
+2026-12-10 13:24:01,500 1 INFO hotel_test odoo.tests.stats: hotel: 74 tests 1.65s 3022 queries
+2026-12-10 13:24:01,500 1 INFO hotel_test odoo.tests.result: 0 failed, 0 error(s) of 66 tests when loading database 'hotel_test'
+```
+
+*(Total seluruh suite `addons/hotel/tests/`: **66 post-tests** / 74 subtest — terdiri dari 7 test master data, 12 test kalkulasi tarif, 28 test aturan reservasi & Varian A, dan 19 test anti double booking — seluruhnya **LULUS, 0 failed, 0 errors**.)*
 
 ---
 
 ## 5. Eksperimen Menguji Test (`<` diubah sementara menjadi `<=`)
 
-*(Akan diisi setelah eksperimen mutasi selesai dijalankan.)*
+Dilakukan setelah commit `0100c69` (`Anti overbooking + unit test`) untuk membuktikan unit test benar-benar mendeteksi kesalahan batas tanggal.
+
+### Eksperimen 1 — Mutasi sisi depan: `('check_in', '<', self.check_out)` → `('check_in', '<=', self.check_out)` (baris 164 `hotel_reservation.py`)
+1. **Percobaan awal (18 test):** Menjalankan `TestOverbooking` menghasilkan **`0 failed, 0 error(s) of 18 tests`**.
+   - **Analisis mengapa tidak ada yang gagal:** Loop per malam di `_check_room_type_stock` (`o.check_in <= night < o.check_out`) ikut menyaring ulang tanggal sehingga `test_02_touching_before` tetap lolos, **sedangkan untuk `_check_physical_room`, test buatan Claude (`test_touching_stays_in_same_physical_room`) hanya menguji menempel di belakang (`10–12` lalu `12–14`) dan lupa menguji menempel di depan (`10–12` lalu `8–10`)!**
+2. **Tindakan sesuai langkah 5 LIK-02:** Menambahkan test batas `test_touching_before_in_same_physical_room` (`10–12` lalu `8–10` di kamar fisik `U301`), lalu menjalankan ulang mutasi yang sama.
+3. **Hasil setelah penambahan test (19 test):** **`0 failed, 1 error(s) of 19 tests`** — gagal tepat di test baru:
+   ```text
+   ERROR: TestOverbooking.test_touching_before_in_same_physical_room
+   odoo.exceptions.ValidationError: Kamar U301 sudah dipakai reservasi RSV-202612-0001 pada malam yang beririsan.
+   ```
+
+### Eksperimen 2 — Mutasi sisi belakang: `('check_out', '>', self.check_in)` → `('check_out', '>=', self.check_in)` & `night < o.check_out` → `night <= o.check_out`
+- **Hasil (19 test):** **`0 failed, 3 error(s) of 19 tests`**, gagal pada:
+  1. `TestOverbooking.test_07_touching_after` → `ValidationError: Tipe kamar Deluxe Uji penuh pada tanggal 12 Des 2030.`
+  2. `TestOverbooking.test_14_extend_and_shorten` → `ValidationError: Tipe kamar Deluxe Uji penuh pada tanggal 12 Des 2030.`
+  3. `TestOverbooking.test_touching_stays_in_same_physical_room` → `ValidationError: Kamar U301 sudah dipakai reservasi RSV-202612-0001 pada malam yang beririsan.`
+
+### Pemulihan
+- Kode dikembalikan dengan `git checkout -- addons/hotel/models/hotel_reservation.py`.
+- Pengujian ulang di `hotel_test` menghasilkan **`0 failed, 0 error(s) of 66 tests`**.
 
 ---
 
 ## 6. Temuan
 
-*(Akan diisi setelah verifikasi & eksperimen selesai.)*
+1. **Celah cakupan unit test batas depan pada kamar fisik (ditemukan lewat Eksperimen Mutasi #1):**
+   - **Kesalahan:** Pada commit awal `0100c69`, `test_overbooking.py` hanya menguji reservasi menempel di belakang (`10–12` lalu `12–14`) untuk kamar fisik yang sama, sehingga mutasi `('check_in', '<', self.check_out)` → `<=` lolos 100% tanpa satupun test gagal.
+   - **Penyebab:** `_check_room_type_stock` punya pemeriksaan per malam ketat (`o.check_in <= night < o.check_out`) yang menutupi bug domain di test tipe kamar, sementara `_check_physical_room` bergantung penuh pada domain `_get_overlapping_domain()` dan belum punya test menempel di depan.
+   - **Perbaikan:** Menambahkan `test_touching_before_in_same_physical_room` di `addons/hotel/tests/test_overbooking.py` sehingga kedua sisi batas (`8–10` dan `12–14`) pada tipe kamar maupun kamar fisik sama-sama teruji dan langsung gagal bila operator `<` / `>` diubah menjadi `<=` / `>=`.
+
+2. **Penguncian database untuk mencegah race condition (`_lock_for_booking()`):**
+   - Pengecekan stok berada di model server (`hotel.reservation._check_availability()` yang dipanggil di `create()` dan `write()`, bukan di `onchange` atau view).
+   - Sebelum menghitung stok, `hotel.room.type._lock_for_booking()` memanggil `self.env.flush_all()` lalu `SELECT id FROM hotel_room_type WHERE id IN %s FOR UPDATE` dengan ID terurut (`sorted(self.ids)`) agar transaksi serentak mengantre tanpa deadlock.
+   - Dipastikan lewat `test_room_type_row_locked_for_update` bahwa query `FOR UPDATE` benar-benar dieksekusi sebelum penghitungan stok. *(Catatan arsitektur: bila di masa depan transaksi berjalan pada isolasi `REPEATABLE READ`, dapat ditambahkan `UPDATE hotel_room_type SET write_date = write_date WHERE id IN %s` agar PostgreSQL memicu serialization retry otomatis.)*
+
+3. **Risiko jika pengecekan bentrok ditaruh di form (`onchange` / view):**
+   - Validasi di form hanya berjalan pada antarmuka web Odoo saat pengguna mengubah field secara interaktif. Data yang masuk melalui REST API (app Flutter/OTA), impor CSV, skrip, atau cron akan langsung melewati pengecekan tersebut. Selain itu, form/browser tidak bisa mengunci baris database PostgreSQL (`SELECT ... FOR UPDATE`), sehingga dua resepsionis atau tamu online yang menekan Simpan bersamaan untuk kamar terakhir akan sama-sama melihat sisa 1 dan menyebabkan double booking.

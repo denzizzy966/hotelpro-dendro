@@ -176,6 +176,11 @@ class TestOverbooking(TransactionCase):
         other = self._confirmed(12, 14, self.type_ste, room_id=self.room_301.id)
         self.assertEqual(other.state, 'confirmed')
 
+    def test_touching_before_in_same_physical_room(self):
+        self._confirmed(10, 12, self.type_ste, room_id=self.room_301.id)
+        earlier = self._confirmed(8, 10, self.type_ste, room_id=self.room_301.id)
+        self.assertEqual(earlier.state, 'confirmed')
+
     def test_room_type_row_locked_for_update(self):
         rsv = self._book(10, 12)
         cr = self.env.cr

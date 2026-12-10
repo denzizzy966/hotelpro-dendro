@@ -47,6 +47,12 @@ docker compose restart odoo
 
 # Mematikan container (data database tetap aman di volume)
 docker compose down
+
+# Upgrade modul hotel setelah perubahan kode (database kerja)
+docker compose exec -T odoo odoo --db_host=db -r odoo -w odoo -d hotel -u hotel --stop-after-init --no-http --without-demo=all
+
+# Menjalankan seluruh unit test modul hotel di database uji terpisah (hotel_test)
+docker compose run --rm odoo odoo --db_host=db -r odoo -w odoo -d hotel_test -i hotel --test-tags /hotel --stop-after-init --without-demo=all --log-level=test
 ```
 
 ### Pengaturan Database Awal

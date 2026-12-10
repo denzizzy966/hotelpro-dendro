@@ -102,6 +102,7 @@ Masalah yang ingin diselesaikan:
    - `adults` (Integer, default 1)
    - `children` (Integer, default 0)
    - `state` (Selection: `pending` Pending, `confirmed` Confirmed, `checked_in` Check-in, `checked_out` Check-out, `cancelled` Dibatalkan, `no_show` No-show)
+   - `hold_until` (Datetime, opsional — batas waktu hold sementara untuk status `Pending`)
    - `currency_id` (Mata uang)
    - `night_ids` (One2many ke `hotel.reservation.night`)
    - `total_room_rate` (Monetary — jumlah tarif kamar seluruh malam)
@@ -154,6 +155,16 @@ Lihat bagian 4 di atas (`hotel.room.type`, `hotel.room`, `hotel.rate.plan`, `hot
    - Semua perpindahan di luar daftar di atas wajib ditolak dengan `UserError` berbahasa Indonesia.
 9. **Larangan ubah tanggal setelah Check-out:** Reservasi yang sudah berstatus `checked_out` tidak boleh diubah tanggal check-in/check-out, tipe kamar, atau rate plan-nya.
 10. **Aturan Varian A — Minimal 2 malam di akhir pekan:** Jika rentang malam menginap (`check_in` s/d sehari sebelum `check_out`) mencakup **malam Sabtu** (`date.weekday() == 5`), maka total lama menginap wajib **minimal 2 malam** (`nights >= 2`). Jika hanya 1 malam dan malam tersebut adalah hari Sabtu (misalnya check-in Sabtu, check-out Minggu), penyimpanan wajib ditolak oleh constraint model (`ValidationError`) dengan pesan berbahasa Indonesia yang jelas.
+11. **Anti Double Booking — Stok per tipe kamar per malam:** Jumlah reservasi yang memegang stok untuk satu tipe kamar pada setiap malam (`check_in` s/d sehari sebelum `check_out`) tidak boleh melebihi jumlah kamar fisik yang dapat dijual pada tipe tersebut. Jika penuh, penyimpanan wajib ditolak dengan `ValidationError` berbahasa Indonesia (mis. *"Tipe kamar Deluxe King penuh pada tanggal ..."*). Dua rentang malam beririsan jika dan hanya jika `baru.check_in < lama.check_out` dan `baru.check_out > lama.check_in` (kasus menempel pada tanggal check-out/check-in diperbolehkan).
+12. **Daftar status yang memegang stok vs tidak memegang stok:**
+    - **Memegang stok:** `confirmed`, `checked_in`, `checked_out`, serta `pending` yang memiliki `hold_until` masih aktif (`hold_until > sekarang`).
+    - **Tidak memegang stok:** `cancelled`, `no_show`, serta `pending` tanpa `hold_until` atau `hold_until` yang sudah kedaluwarsa (`hold_until <= sekarang`).
+13. **Kamar fisik tidak boleh dipakai ganda & kamar tidak dijual tidak dihitung sebagai stok:**
+    - Satu kamar fisik (`room_id`) tidak boleh ditetapkan pada dua reservasi yang sama-sama memegang stok pada malam yang beririsan.
+    - Kamar fisik berstatus `maintenance` (Perbaikan) atau `blocked` (Diblokir) tidak dihitung dalam kapasitas stok yang dapat dijual.
+14. **Pengecekan di server dengan kunci database (cegah race condition) & saat aksi ubah:**
+    - Pengecekan ketersediaan wajib dijalankan di model server pada `create()` dan `write()` (bukan hanya di onchange/view), dengan mengunci baris `hotel_room_type` di PostgreSQL menggunakan `SELECT id FROM hotel_room_type WHERE id IN %s FOR UPDATE` sebelum menghitung stok.
+    - Aksi ubah reservasi (perpanjang tanggal, ganti tipe kamar, tetapkan kamar fisik, atau perubahan status menjadi memegang stok) wajib memicu pengecekan ulang tanpa bentrok dengan reservasi itu sendiri.
 
 ---
 
@@ -203,8 +214,7 @@ Rate Plan **Best Available Rate (BAR — Room Only, Default)** untuk **Deluxe Ki
 
 ## 7. Di Luar Cakupan (Tahap Ini)
 
-Agar fokus dan sesuai cakupan Pertemuan 2 / LIK-01, hal berikut **sengaja belum dibangun sekarang**:
-- Validasi anti-overbooking / bentrok ketersediaan kamar antar reservasi (Pertemuan 3).
+Agar fokus dan sesuai cakupan sampai Pertemuan 3 / LIK-02, hal berikut **sengaja belum dibangun sekarang**:
 - Folio tamu, pembayaran, invoice otomatis, jurnal akuntansi, service charge 10%, dan PBJT 10% (Pertemuan 4).
 - Night audit otomatis (Pertemuan 5).
 - REST API dan aplikasi mobile Flutter (Pertemuan 6+).

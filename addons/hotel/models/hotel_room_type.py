@@ -30,6 +30,18 @@ class HotelRoomType(models.Model):
     room_ids = fields.One2many('hotel.room', 'room_type_id', string='Kamar Fisik')
     rate_plan_ids = fields.One2many('hotel.rate.plan', 'room_type_id', string='Rate Plan')
 
+    def _lock_for_booking(self):
+        """Kunci baris tipe kamar sebelum menghitung stok (aturan 14).
+
+        ID diurutkan agar dua transaksi mengunci dengan urutan yang sama.
+        """
+        if not self.ids:
+            return
+        self.env.flush_all()
+        self.env.cr.execute(
+            'SELECT id FROM hotel_room_type WHERE id IN %s FOR UPDATE',
+            (tuple(sorted(self.ids)),))
+
     @api.constrains('base_occupancy', 'max_occupancy')
     def _check_occupancy(self):
         for rec in self:

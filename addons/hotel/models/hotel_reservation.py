@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from datetime import timedelta
 
+from babel.dates import format_date
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
@@ -8,6 +10,12 @@ from odoo.exceptions import UserError, ValidationError
 NIGHT_TRIGGER_FIELDS = {'check_in', 'check_out', 'room_type_id', 'rate_plan_id', 'adults', 'children'}
 # Field yang terkunci setelah check-out (aturan 9).
 CHECKED_OUT_LOCKED_FIELDS = NIGHT_TRIGGER_FIELDS
+# Perubahan field ini pada reservasi pemegang stok memicu cek ulang ketersediaan (aturan 14).
+AVAILABILITY_FIELDS = {'check_in', 'check_out', 'room_type_id', 'room_id', 'hold_until'}
+# Status yang selalu memegang stok; Pending hanya selama hold aktif (aturan 12).
+STOCK_STATES = ('confirmed', 'checked_in', 'checked_out')
+# Status kamar fisik yang tidak dapat dijual (aturan 13).
+UNSELLABLE_ROOM_STATUSES = ('maintenance', 'blocked')
 
 
 class HotelReservation(models.Model):
@@ -43,6 +51,7 @@ class HotelReservation(models.Model):
         ('cancelled', 'Dibatalkan'),
         ('no_show', 'No-show'),
     ], string='Status', default='pending', required=True, copy=False, tracking=True)
+    hold_until = fields.Datetime(string='Batas Hold', copy=False, tracking=True)
     currency_id = fields.Many2one(
         related='rate_plan_id.currency_id', string='Mata Uang', store=True)
     night_ids = fields.One2many(
@@ -138,6 +147,65 @@ class HotelReservation(models.Model):
                     'Reservasi yang mencakup malam Sabtu wajib menginap minimal 2 malam.')
 
     # ------------------------------------------------------------------
+    # Ketersediaan (aturan 11-14)
+    # ------------------------------------------------------------------
+    def _is_holding_stock(self):
+        self.ensure_one()
+        if self.state in STOCK_STATES:
+            return True
+        return bool(self.state == 'pending' and self.hold_until
+                    and self.hold_until > fields.Datetime.now())
+
+    def _get_overlapping_domain(self):
+        """Reservasi lain pemegang stok yang malamnya beririsan dengan reservasi ini."""
+        self.ensure_one()
+        return [
+            ('id', '!=', self.id),
+            ('check_in', '<', self.check_out),
+            ('check_out', '>', self.check_in),
+            '|', ('state', 'in', STOCK_STATES),
+            '&', ('state', '=', 'pending'), ('hold_until', '>', fields.Datetime.now()),
+        ]
+
+    def _check_availability(self):
+        """Tolak bila stok tipe kamar atau kamar fisik sudah terpakai."""
+        records = self.filtered(lambda r: r._is_holding_stock())
+        if not records:
+            return
+        records.room_type_id._lock_for_booking()
+        for rec in records:
+            rec._check_room_type_stock()
+            rec._check_physical_room()
+
+    def _check_room_type_stock(self):
+        self.ensure_one()
+        capacity = self.env['hotel.room'].search_count([
+            ('room_type_id', '=', self.room_type_id.id),
+            ('status', 'not in', UNSELLABLE_ROOM_STATUSES),
+        ])
+        others = self.search(
+            self._get_overlapping_domain() + [('room_type_id', '=', self.room_type_id.id)])
+        for i in range((self.check_out - self.check_in).days):
+            night = self.check_in + timedelta(days=i)
+            used = len(others.filtered(lambda o: o.check_in <= night < o.check_out))
+            if used + 1 > capacity:
+                raise ValidationError(
+                    'Tipe kamar %(type)s penuh pada tanggal %(date)s.'
+                    % {'type': self.room_type_id.name,
+                       'date': format_date(night, 'd MMM y', locale='id')})
+
+    def _check_physical_room(self):
+        self.ensure_one()
+        if not self.room_id:
+            return
+        other = self.search(
+            self._get_overlapping_domain() + [('room_id', '=', self.room_id.id)], limit=1)
+        if other:
+            raise ValidationError(
+                'Kamar %(room)s sudah dipakai reservasi %(name)s pada malam yang beririsan.'
+                % {'room': self.room_id.name, 'name': other.name})
+
+    # ------------------------------------------------------------------
     # Baris malam (aturan 2, 3, 6)
     # ------------------------------------------------------------------
     def _get_extra_charge(self):
@@ -178,6 +246,7 @@ class HotelReservation(models.Model):
                 vals['name'] = self.env['ir.sequence'].next_by_code('hotel.reservation') or '/'
         records = super().create(vals_list)
         records._generate_nights()
+        records._check_availability()
         return records
 
     def write(self, vals):
@@ -186,6 +255,12 @@ class HotelReservation(models.Model):
         if trigger_in_vals:
             for rec in self:
                 old_values[rec.id] = {f: rec[f] for f in trigger_in_vals}
+        availability_in_vals = AVAILABILITY_FIELDS & vals.keys()
+        before = {
+            rec.id: (rec._is_holding_stock(), rec.state,
+                     {f: rec[f] for f in availability_in_vals})
+            for rec in self
+        }
         if CHECKED_OUT_LOCKED_FIELDS & vals.keys():
             if self.filtered(lambda r: r.state == 'checked_out'):
                 raise UserError(
@@ -197,6 +272,16 @@ class HotelReservation(models.Model):
                 lambda r: any(r[f] != old_values[r.id][f] for f in trigger_in_vals))
             if changed:
                 changed._generate_nights()
+
+        def needs_check(rec):
+            held, state, values = before[rec.id]
+            # Perpindahan antar status pemegang stok (mis. check-out) tidak dicek ulang,
+            # kecuali konfirmasi.
+            return (not held
+                    or (rec.state == 'confirmed' and state != 'confirmed')
+                    or any(rec[f] != value for f, value in values.items()))
+
+        self.filtered(needs_check)._check_availability()
         return res
 
     def unlink(self):

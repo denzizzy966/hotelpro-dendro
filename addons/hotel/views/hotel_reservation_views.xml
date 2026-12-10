@@ -58,6 +58,7 @@
                             <field name="check_in" readonly="state == 'checked_out'"/>
                             <field name="check_out" readonly="state == 'checked_out'"/>
                             <field name="nights"/>
+                            <field name="hold_until" invisible="state != 'pending'"/>
                         </group>
                         <group string="Kamar">
                             <field name="room_type_id" readonly="state == 'checked_out'"/>
